@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rzym 2026 — Ciemnia Kinowa (27.11 – 1.12.2026)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- WHISPER-QUIET SINGLE-LINE TOP BAR -->
+  <header class="topbar" id="topbar">
+    <div class="topbar-left">
+      <button class="brand-btn" id="brandHomeBtn" title="Wróć do pierwszego kadru">
+        <span class="brand-title">RZYM 2026</span>
+        <span class="brand-dates">27.11 — 01.12</span>
+      </button>
+    </div>
+
+    <nav class="topbar-nav" role="tablist" aria-label="Widoki raportu">
+      <button class="nav-link active" data-view="cinema" role="tab" aria-selected="true">KINO</button>
+      <span class="nav-dot" aria-hidden="true">·</span>
+      <button class="nav-link" data-view="map" role="tab" aria-selected="false">MAPA</button>
+      <span class="nav-dot" aria-hidden="true">·</span>
+      <button class="nav-link" data-view="archive" role="tab" aria-selected="false">
+        <span id="archiveNavLabel">291 KADRÓW</span>
+      </button>
+    </nav>
+
+    <div class="topbar-right">
+      <div class="day-romans" id="dayRomans" aria-label="Filtr dni">
+        <button class="roman-btn active" data-day="all" title="Wszystkie 5 dni">WSZYSTKIE</button>
+        <button class="roman-btn" data-day="2026-11-27" title="Dzień I · Piątek 27.11">I</button>
+        <button class="roman-btn" data-day="2026-11-28" title="Dzień II · Sobota 28.11">II</button>
+        <button class="roman-btn" data-day="2026-11-29" title="Dzień III · Niedziela 29.11">III</button>
+        <button class="roman-btn" data-day="2026-11-30" title="Dzień IV · Poniedziałek 30.11">IV</button>
+        <button class="roman-btn" data-day="2026-12-01" title="Dzień V · Wtorek 01.12">V</button>
+      </div>
+
+      <button class="author-cycle-btn" id="authorCycleBtn" title="Przełącz autora zdjęć (Wszyscy / Aber / Klaudia)">
+        <span class="author-pip all" id="authorPip"></span>
+        <span id="authorCycleLabel">Wszyscy</span>
+      </button>
+
+      <button class="icon-ghost-btn" id="btnToggleDrawer" title="Szczegóły zdjęcia, EXIF i statystyki (I)" aria-label="Szczegóły i EXIF">
+        ⓘ
+      </button>
+    </div>
+  </header>
+
+  <!-- VIEW 1: FULL-BLEED LEICA CINEMA STAGE -->
+  <main class="stage-root">
+    <section class="view-pane active" id="view-cinema">
+      <div class="cinema-frame" id="cinemaFrame">
+        <!-- Main edge-to-edge media canvas -->
+        <div class="cinema-media" id="cinemaMedia"></div>
+
+        <!-- Subtle click/arrow side zones -->
+        <button class="edge-nav edge-prev" id="edgePrev" aria-label="Poprzedni kadr (←)">‹</button>
+        <button class="edge-nav edge-next" id="edgeNext" aria-label="Następny kadr (→)">›</button>
+
+        <!-- Bottom soft dark gradient scrim -->
+        <div class="cinema-scrim" aria-hidden="true"></div>
+
+        <!-- Bottom-left minimal editorial title & meta over photograph -->
+        <div class="cinema-caption" id="cinemaCaption">
+          <div class="caption-eyebrow" id="capEyebrow">DZIEŃ I · 27 LISTOPADA · 05:22</div>
+          <h1 class="caption-title" id="capTitle">Lotnisko Wrocław (WRO)</h1>
+          <div class="caption-sub" id="capSub">
+            <span id="capDistrict">Wrocław, Polska</span>
+            <span class="sub-sep">·</span>
+            <span id="capAuthor">Klaudia</span>
+            <span class="sub-sep">·</span>
+            <span id="capCamera">iPhone 16 Plus</span>
+            <span class="sub-sep">·</span>
+            <span id="capGps" class="cap-gps">GPS z EXIF</span>
+          </div>
+        </div>
+
+        <!-- Bottom-right floating translucent dark Picture-in-Picture Map -->
+        <div class="pip-map-shell" id="pipMapShell">
+          <div class="pip-map-header">
+            <span class="pip-coords" id="pipCoords">51.1069°N  16.8809°E</span>
+            <div class="pip-actions">
+              <button class="pip-btn" id="pipExpandBtn" title="Otwórz pełną mapę">⤢</button>
+              <button class="pip-btn" id="pipCollapseBtn" title="Ukryj / pokaż mini-mapkę">−</button>
+            </div>
+          </div>
+          <div id="pipMap" class="pip-map" aria-label="Interaktywna mini-mapka zdjęcia"></div>
+        </div>
+
+        <!-- Collapsed mini-map reopen chip -->
+        <button class="pip-reopen-btn" id="pipReopenBtn" hidden title="Pokaż mini-mapkę">
+          Mapa · <span id="pipReopenStop">#1</span>
+        </button>
+
+        <!-- Thin live slide progress hairline -->
+        <div class="slide-hairline" aria-hidden="true">
+          <div class="slide-hairline-fill" id="slideHairlineFill"></div>
+        </div>
+      </div>
+
+      <!-- SINGLE RAZOR-THIN BOTTOM TRANSPORT BAR -->
+      <footer class="cinema-bar" id="cinemaBar">
+        <div class="bar-left">
+          <button class="play-circle" id="btnPlay" aria-label="Odtwórz / Pauza (Spacja)" title="Odtwórz / Pauza (Spacja)">
+            <span id="playGlyph">▶</span>
+          </button>
+          <button class="counter-btn" id="btnToggleMode" title="Przełącz między Najlepszymi kadrami a Wszystkimi 291 materiałami">
+            <span id="frameCounter">1 / 81</span>
+            <span class="mode-tag" id="modeTag">SELEKCJA</span>
+          </button>
+          <span class="odometer" id="odometer">✈ 0 km</span>
+        </div>
+
+        <div class="bar-scrubber-wrap">
+          <div class="scrubber-ticks" id="scrubberTicks" aria-hidden="true"></div>
+          <div class="scrubber-track">
+            <div class="scrubber-fill" id="scrubberFill"></div>
+          </div>
+          <input type="range" id="cinemaScrubber" class="cinema-scrubber" min="0" max="80" value="0" step="1" aria-label="Oś czasu podróży" />
+        </div>
+
+        <div class="bar-right">
+          <button class="bar-text-btn" id="btnSpeed" title="Zmień tempo pokazu">1×</button>
+          <span class="bar-sep">·</span>
+          <button class="bar-text-btn" id="btnFilmstripToggle" title="Pokaż / ukryj pasek kadrów">Kadry</button>
+          <span class="bar-sep">·</span>
+          <button class="bar-text-btn" id="btnOpenFullMap" title="Przejdź do pełnej mapy">Pełna mapa</button>
+          <span class="bar-sep">·</span>
+          <button class="bar-text-btn" id="btnFullscreen" title="Tryb pełnoekranowy przeglądarki">⤢</button>
+        </div>
+      </footer>
+
+      <!-- OPTIONAL COLLAPSIBLE DARK FILMSTRIP (HIDDEN BY DEFAULT FOR PURE MINIMALISM) -->
+      <div class="cinema-filmstrip-drawer" id="filmstripDrawer" hidden>
+        <div class="cinema-filmstrip" id="cinemaFilmstrip"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: FULL-VIEWPORT DARK INTERACTIVE MAP -->
+    <section class="view-pane" id="view-map">
+      <div class="fullmap-wrap">
+        <div id="fullMap" class="full-map" aria-label="Pełnoekranowa mapa wyprawy"></div>
+
+        <!-- Minimal floating map controls -->
+        <div class="map-float-top">
+          <button class="float-pill active" id="fullMapRomeBtn">Rzym</button>
+          <button class="float-pill" id="fullMapAllBtn">Polska ↔ Rzym</button>
+          <button class="float-pill" id="fullMapSatBtn">Satelita</button>
+          <button class="float-pill" id="fullMapDotsBtn">Punkty zdjęć</button>
+        </div>
+
+        <!-- Floating dark glass postcard for selected stop -->
+        <aside class="map-postcard" id="mapPostcard" hidden>
+          <button class="postcard-close" id="postcardClose" aria-label="Zamknij kartę">✕</button>
+          <div id="mapPostcardBody"></div>
+        </aside>
+
+        <!-- Minimal floating day legend bottom-left -->
+        <div class="map-float-legend" id="fullMapLegend"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: MINIMAL DARK CONTACT SHEET (ALL 291 ITEMS) -->
+    <section class="view-pane" id="view-archive">
+      <div class="archive-shell">
+        <div class="archive-bar">
+          <div class="archive-meta" id="archiveMeta">291 materiałów · 34 lokalizacje</div>
+          <div class="archive-controls">
+            <input type="search" id="archiveSearch" class="archive-input" placeholder="Szukaj miejsca, ulicy, pliku..." />
+            <select id="archiveStopSelect" class="archive-select" aria-label="Filtr przystanku">
+              <option value="all">Wszystkie lokalizacje (34)</option>
+            </select>
+            <select id="archiveGpsSelect" class="archive-select" aria-label="Filtr GPS">
+              <option value="all">Każde źródło GPS</option>
+              <option value="exif">GPS z EXIF (68)</option>
+              <option value="time-matched">Dopasowano czasem (168)</option>
+              <option value="visual-inferred">Weryfikacja wizualna (55)</option>
+            </select>
+          </div>
+        </div>
+        <div class="archive-grid" id="archiveGrid"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- SLIDE-OVER DARK GLASS DETAILS & ANALYTICS DRAWER -->
+  <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+  <aside class="info-drawer" id="infoDrawer" aria-hidden="true" aria-label="Informacje o zdjęciu i statystyki">
+    <div class="drawer-head">
+      <div class="drawer-tabs">
+        <button class="drawer-tab active" data-drawer-tab="photo">Kadr i EXIF</button>
+        <button class="drawer-tab" data-drawer-tab="trip">Podsumowanie 5 dni</button>
+      </div>
+      <button class="drawer-close" id="drawerClose" aria-label="Zamknij">✕</button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </aside>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="data/trip-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

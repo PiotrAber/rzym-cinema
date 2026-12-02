@@ -1,0 +1,7 @@
+.DS_Store
+raw/
+scripts/
+data/drive_manifest.json
+data/raw_metadata.json
+data/gps_clusters_geo.json
+data/trip-data.json
