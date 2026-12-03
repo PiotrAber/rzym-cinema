@@ -130,6 +130,10 @@
   }
 
   const INITIAL_SEL = loadInitialSelection();
+  const MOBILE_MQ = window.matchMedia("(max-width: 768px)");
+  function isMobileViewport() {
+    return MOBILE_MQ.matches;
+  }
 
   const state = {
     view: "cinema", // "cinema" | "map" | "archive"
@@ -141,7 +145,7 @@
     playing: false,
     playlist: [],
     index: 0,
-    pipCollapsed: false,
+    pipCollapsed: isMobileViewport(),
     filmstripOpen: false,
     drawerOpen: false,
     drawerTab: "photo", // "photo" | "trip"
@@ -150,7 +154,9 @@
     archiveQuery: "",
     archiveSelectMode: false,
     archiveSelFilter: "all", // "all" | "selected" | "unselected"
+    archiveFiltersOpen: false,
     lastToggledArchiveId: null,
+    cleanCinemaView: false,
     fullMapScope: "rome", // "rome" | "all"
     fullMapSat: false,
     fullMapDots: false,
@@ -658,6 +664,36 @@
     `;
   }
 
+  function shouldUseContainForStage(photo) {
+    const photoAspect = photo.height ? photo.width / photo.height : 1.33;
+    const frame = document.getElementById("cinemaFrame");
+    const w = frame?.clientWidth || window.innerWidth;
+    const h = frame?.clientHeight || window.innerHeight;
+    const stageAspect = h > 0 ? w / h : 1.6;
+    const mismatch = Math.max(photoAspect / stageAspect, stageAspect / photoAspect);
+    return mismatch > 1.52;
+  }
+
+  function refreshCurrentPhotoFraming() {
+    const entry = state.playlist[state.index];
+    if (!entry || entry.photo.mediaType !== "image") return;
+    const mediaEl = document.getElementById("cinemaMedia");
+    const img = mediaEl?.querySelector(".cinema-img");
+    if (!img || img.classList.contains("is-zoomed")) return;
+    const useContain = shouldUseContainForStage(entry.photo);
+    img.classList.toggle("fit-contain", useContain);
+    img.classList.toggle("ken-burns", !useContain);
+    let blurEl = mediaEl.querySelector(".cinema-blur-bg");
+    if (useContain && !blurEl) {
+      mediaEl.insertAdjacentHTML(
+        "afterbegin",
+        `<div class="cinema-blur-bg" style="background-image:url('${esc(entry.photo.thumb)}')"></div>`
+      );
+    } else if (!useContain && blurEl) {
+      blurEl.remove();
+    }
+  }
+
   function goToFrame(idx, opts = {}) {
     if (!state.playlist.length) {
       renderCinemaEmptyState();
@@ -678,7 +714,7 @@
     slideStartTs = performance.now();
     document.getElementById("slideHairlineFill").style.width = "0%";
 
-    // 1. Media Stage (edge-to-edge cover for normal landscape; contain + ambient blur for portrait/panoramas!)
+    // 1. Orientation-aware Media Stage (portrait fills phones; landscape fits cleanly without harsh cropping!)
     const mediaEl = document.getElementById("cinemaMedia");
     if (p.mediaType === "video" && p.video) {
       mediaEl.innerHTML = `
@@ -692,8 +728,7 @@
         });
       }
     } else {
-      const aspect = p.height ? p.width / p.height : 1.33;
-      const useContain = aspect < 1.15 || aspect > 1.95;
+      const useContain = shouldUseContainForStage(p);
       mediaEl.innerHTML = `
         ${useContain ? `<div class="cinema-blur-bg" style="background-image:url('${esc(p.thumb)}')"></div>` : ""}
         <img class="cinema-img ${useContain ? "fit-contain" : "ken-burns"}" style="--slide-dur:${(slideDurMs / 1000 + 0.6).toFixed(2)}s" src="${esc(p.full)}" alt="${esc(s.title)}" />
@@ -878,10 +913,19 @@
     fullDotsGroup = L.layerGroup().addTo(fullMap);
     fullStopsGroup = L.layerGroup().addTo(fullMap);
 
+    // Tapping map background on mobile dismisses the bottom sheet cleanly
+    fullMap.on("click", () => {
+      if (isMobileViewport() && state.selectedMapStopId) {
+        document.getElementById("mapPostcard").hidden = true;
+        state.selectedMapStopId = null;
+        renderFullMapLayers(false);
+      }
+    });
+
     document.getElementById("fullMapLegend").innerHTML = DATA.days
       .map(
         (d) =>
-          `<span class="legend-dot-item"><span class="legend-dot" style="background:${d.color}"></span>Dzień ${ROMAN_DAYS[d.dayNumber]} (${d.day.slice(8, 10)}.${d.day.slice(5, 7)})</span>`
+          `<span class="legend-dot-item"><span class="legend-dot" style="background:${d.color}"></span>Dzień ${ROMAN_DAYS[d.dayNumber]}<span class="legend-date"> (${d.day.slice(8, 10)}.${d.day.slice(5, 7)})</span></span>`
       )
       .join("");
 
@@ -966,7 +1010,15 @@
 
     renderFullMapLayers(false);
     if (fly && fullMap) {
-      fullMap.flyTo([s.lat, s.lon], s.region === "rome" ? 15 : 8, { duration: 0.6 });
+      const zoom = s.region === "rome" ? 15 : 8;
+      if (isMobileViewport()) {
+        // Keep the glowing active pin centered in the upper visible map half above the bottom sheet
+        const pt = fullMap.project([s.lat, s.lon], zoom);
+        pt.y += Math.round(fullMap.getSize().y * 0.22);
+        fullMap.flyTo(fullMap.unproject(pt, zoom), zoom, { duration: 0.6 });
+      } else {
+        fullMap.flyTo([s.lat, s.lon], zoom, { duration: 0.6 });
+      }
     }
 
     const card = document.getElementById("mapPostcard");
@@ -1024,6 +1076,7 @@
 
   function updateCurationBar(baseList = null) {
     const base = baseList || getFilteredPhotos(true, true);
+    const mobile = isMobileViewport();
     let selInBase = 0;
     for (const p of base) {
       if (state.selectedIds.has(p.id)) selInBase++;
@@ -1033,9 +1086,9 @@
     const segAll = document.getElementById("segAllBtn");
     const segSel = document.getElementById("segSelBtn");
     const segUnsel = document.getElementById("segUnselBtn");
-    if (segAll) segAll.textContent = `Wszystkie (${base.length})`;
-    if (segSel) segSel.textContent = `★ W KINO (${selInBase})`;
-    if (segUnsel) segUnsel.textContent = `Poza (${unselInBase})`;
+    if (segAll) segAll.textContent = mobile ? `Wsz (${base.length})` : `Wszystkie (${base.length})`;
+    if (segSel) segSel.textContent = mobile ? `★ ${selInBase}` : `★ W KINO (${selInBase})`;
+    if (segUnsel) segUnsel.textContent = mobile ? `Poza` : `Poza (${unselInBase})`;
 
     document.querySelectorAll("#archiveSelFilter [data-sel-filter]").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.selFilter === state.archiveSelFilter);
@@ -1045,7 +1098,19 @@
     const toggleLbl = document.getElementById("archiveSelectModeLabel");
     if (toggleBtn && toggleLbl) {
       toggleBtn.classList.toggle("active", state.archiveSelectMode);
-      toggleLbl.textContent = state.archiveSelectMode ? "Wybieranie aktywne" : "Wybieraj do KINO";
+      toggleLbl.textContent = mobile
+        ? state.archiveSelectMode
+          ? "Zaznaczam"
+          : "Wybieraj"
+        : state.archiveSelectMode
+        ? "Wybieranie aktywne"
+        : "Wybieraj do KINO";
+    }
+
+    const filterDot = document.getElementById("filterActiveDot");
+    if (filterDot) {
+      const hasFilter = Boolean(state.archiveQuery || state.archiveStop !== "all" || state.archiveGps !== "all");
+      filterDot.hidden = !hasFilter;
     }
 
     const gridEl = document.getElementById("archiveGrid");
@@ -1053,13 +1118,13 @@
 
     const playBtn = document.getElementById("btnPlaySelectedKino");
     if (playBtn) {
-      playBtn.textContent = `▶ Oglądaj KINO (${state.selectedIds.size})`;
+      playBtn.textContent = mobile ? `▶ KINO (${state.selectedIds.size})` : `▶ Oglądaj KINO (${state.selectedIds.size})`;
       playBtn.disabled = state.selectedIds.size === 0;
     }
 
     const resetBtn = document.getElementById("btnResetDefault");
     if (resetBtn) {
-      resetBtn.textContent = `Domyślna (${DEFAULT_SELECTION_IDS.size})`;
+      resetBtn.textContent = mobile ? `${DEFAULT_SELECTION_IDS.size}` : `Domyślna (${DEFAULT_SELECTION_IDS.size})`;
       resetBtn.disabled = !isCustomSelection();
     }
 
@@ -1333,14 +1398,14 @@
         buildPlaylist(state.playlist[state.index]?.photo.id || null);
       }
       setTimeout(() => {
-        initPipMap();
-        if (pipMap) {
+        if (!state.pipCollapsed) initPipMap();
+        if (pipMap && !state.pipCollapsed) {
           pipMap.invalidateSize(false);
           rebuildPipPins();
         }
         if (!opts.skipRefresh) {
           goToFrame(state.index, { animateMove: false });
-        } else if (pipMap && state.playlist[state.index]) {
+        } else if (pipMap && !state.pipCollapsed && state.playlist[state.index]) {
           updatePipMapForEntry(state.playlist[state.index], false);
         }
       }, 40);
@@ -1490,8 +1555,10 @@
       document.getElementById("pipMapShell").hidden = false;
       document.getElementById("pipReopenBtn").hidden = true;
       setTimeout(() => {
+        initPipMap();
         if (pipMap) {
-          pipMap.invalidateSize();
+          pipMap.invalidateSize(false);
+          rebuildPipPins();
           if (state.playlist[state.index]) updatePipMapForEntry(state.playlist[state.index], false);
         }
       }, 40);
@@ -1718,6 +1785,158 @@
       jumpToPhotoInCinema(jump.dataset.drawerJumpPhoto);
     });
 
+    // Mobile Archive Filters collapsible toggle
+    const filtersToggleBtn = document.getElementById("btnArchiveFiltersToggle");
+    if (filtersToggleBtn) {
+      filtersToggleBtn.addEventListener("click", () => {
+        state.archiveFiltersOpen = !state.archiveFiltersOpen;
+        const shell = document.querySelector(".archive-shell");
+        if (shell) shell.classList.toggle("filters-open", state.archiveFiltersOpen);
+        filtersToggleBtn.classList.toggle("active", state.archiveFiltersOpen);
+        filtersToggleBtn.setAttribute("aria-expanded", String(state.archiveFiltersOpen));
+      });
+    }
+
+    // Touch gestures in KINO: Swipe Left/Right, Double-Tap Zoom, Single-Tap Clean View (mobile)
+    const cinemaMediaEl = document.getElementById("cinemaMedia");
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let touchStartTime = 0;
+    let lastTapTime = 0;
+    let singleTapTimer = null;
+
+    function toggleImageZoom(clientX, clientY) {
+      const img = cinemaMediaEl.querySelector(".cinema-img");
+      if (!img) return;
+      const zoomingIn = !img.classList.contains("is-zoomed");
+      if (zoomingIn) {
+        pauseCinema();
+        const rect = img.getBoundingClientRect();
+        const ox = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
+        const oy = Math.max(0, Math.min(100, ((clientY - rect.top) / rect.height) * 100));
+        img.style.transformOrigin = `${ox.toFixed(1)}% ${oy.toFixed(1)}%`;
+        img.classList.add("is-zoomed");
+      } else {
+        img.classList.remove("is-zoomed");
+        img.style.transformOrigin = "";
+      }
+    }
+
+    cinemaMediaEl.addEventListener(
+      "touchstart",
+      (e) => {
+        if (e.touches.length !== 1) return;
+        if (e.target.closest("video, button, .cinema-empty-state")) return;
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+        touchStartTime = Date.now();
+      },
+      { passive: true }
+    );
+
+    cinemaMediaEl.addEventListener(
+      "touchend",
+      (e) => {
+        if (!touchStartTime || e.changedTouches.length !== 1) return;
+        if (e.target.closest("video, button, .cinema-empty-state")) {
+          touchStartTime = 0;
+          return;
+        }
+        const t = e.changedTouches[0];
+        const dx = t.clientX - touchStartX;
+        const dy = t.clientY - touchStartY;
+        const dt = Date.now() - touchStartTime;
+        touchStartTime = 0;
+
+        const img = cinemaMediaEl.querySelector(".cinema-img");
+        const isZoomed = Boolean(img?.classList.contains("is-zoomed"));
+
+        // Horizontal swipe -> navigate frames
+        if (!isZoomed && Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.2 && dt < 750) {
+          if (singleTapTimer) {
+            clearTimeout(singleTapTimer);
+            singleTapTimer = null;
+          }
+          if (dx < 0) goToFrame(state.index + 1, { animateMove: true });
+          else goToFrame(state.index - 1, { animateMove: true });
+          return;
+        }
+
+        // Tap / Double-tap
+        if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && dt < 350) {
+          const now = Date.now();
+          if (now - lastTapTime < 280) {
+            lastTapTime = 0;
+            if (singleTapTimer) {
+              clearTimeout(singleTapTimer);
+              singleTapTimer = null;
+            }
+            toggleImageZoom(t.clientX, t.clientY);
+          } else {
+            lastTapTime = now;
+            if (isMobileViewport() && !isZoomed) {
+              singleTapTimer = setTimeout(() => {
+                singleTapTimer = null;
+                state.cleanCinemaView = !state.cleanCinemaView;
+                document.getElementById("cinemaFrame").classList.toggle("is-clean-view", state.cleanCinemaView);
+              }, 260);
+            }
+          }
+        }
+      },
+      { passive: true }
+    );
+
+    // Desktop double-click zoom on KINO photograph
+    cinemaMediaEl.addEventListener("dblclick", (e) => {
+      if (e.target.closest("video, button, .cinema-empty-state")) return;
+      toggleImageZoom(e.clientX, e.clientY);
+    });
+
+    // Swipe-down to dismiss mobile bottom sheets (Map Postcard & Info Drawer)
+    function attachSwipeDownDismiss(el, onDismiss) {
+      if (!el) return;
+      let startY = 0;
+      el.addEventListener(
+        "touchstart",
+        (e) => {
+          if (!isMobileViewport() || e.touches.length !== 1) return;
+          if (el.scrollTop > 4) return;
+          startY = e.touches[0].clientY;
+        },
+        { passive: true }
+      );
+      el.addEventListener(
+        "touchend",
+        (e) => {
+          if (!startY || !isMobileViewport() || e.changedTouches.length !== 1) return;
+          const dy = e.changedTouches[0].clientY - startY;
+          startY = 0;
+          if (dy > 64) onDismiss();
+        },
+        { passive: true }
+      );
+    }
+
+    attachSwipeDownDismiss(document.getElementById("mapPostcard"), () => {
+      document.getElementById("mapPostcard").hidden = true;
+      state.selectedMapStopId = null;
+      renderFullMapLayers(false);
+    });
+    attachSwipeDownDismiss(document.getElementById("infoDrawer"), () => setDrawerOpen(false));
+
+    // Recalculate framing, labels, and map sizes smoothly on window resize / phone rotation
+    let resizeTimer = null;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        refreshCurrentPhotoFraming();
+        if (state.view === "archive") updateCurationBar();
+        if (pipMap && !state.pipCollapsed) pipMap.invalidateSize(false);
+        if (fullMap && state.view === "map") fullMap.invalidateSize(false);
+      }, 150);
+    });
+
     // Keyboard shortcuts
     document.addEventListener("keydown", (e) => {
       if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
@@ -1748,7 +1967,7 @@
   /* ==================== INIT ==================== */
   populateArchiveDropdown();
   buildPlaylist();
-  initPipMap();
+  if (!state.pipCollapsed) initPipMap();
   bindEvents();
   goToFrame(0, { animateMove: false });
   if (INITIAL_SEL.fromShareUrl) {

@@ -2,7 +2,11 @@
 <html lang="pl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0b0d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Rzym 2026" />
   <title>Rzym 2026 — Ciemnia Kinowa (27.11 – 1.12.2026)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -32,7 +36,7 @@
 
     <div class="topbar-right">
       <div class="day-romans" id="dayRomans" aria-label="Filtr dni">
-        <button class="roman-btn active" data-day="all" title="Wszystkie 5 dni">WSZYSTKIE</button>
+        <button class="roman-btn active" data-day="all" title="Wszystkie 5 dni"><span class="day-all-full">WSZYSTKIE</span><span class="day-all-short">WSZ</span></button>
         <button class="roman-btn" data-day="2026-11-27" title="Dzień I · Piątek 27.11">I</button>
         <button class="roman-btn" data-day="2026-11-28" title="Dzień II · Sobota 28.11">II</button>
         <button class="roman-btn" data-day="2026-11-29" title="Dzień III · Niedziela 29.11">III</button>
@@ -40,14 +44,16 @@
         <button class="roman-btn" data-day="2026-12-01" title="Dzień V · Wtorek 01.12">V</button>
       </div>
 
-      <button class="author-cycle-btn" id="authorCycleBtn" title="Przełącz autora zdjęć (Wszyscy / Aber / Klaudia)">
-        <span class="author-pip all" id="authorPip"></span>
-        <span id="authorCycleLabel">Wszyscy</span>
-      </button>
+      <div class="topbar-utilities">
+        <button class="author-cycle-btn" id="authorCycleBtn" title="Przełącz autora zdjęć (Wszyscy / Aber / Klaudia)">
+          <span class="author-pip all" id="authorPip"></span>
+          <span id="authorCycleLabel">Wszyscy</span>
+        </button>
 
-      <button class="icon-ghost-btn" id="btnToggleDrawer" title="Szczegóły zdjęcia, EXIF i statystyki (I)" aria-label="Szczegóły i EXIF">
-        ⓘ
-      </button>
+        <button class="icon-ghost-btn" id="btnToggleDrawer" title="Szczegóły zdjęcia, EXIF i statystyki (I)" aria-label="Szczegóły i EXIF">
+          ⓘ
+        </button>
+      </div>
     </div>
   </header>
 
@@ -94,7 +100,8 @@
 
         <!-- Collapsed mini-map reopen chip -->
         <button class="pip-reopen-btn" id="pipReopenBtn" hidden title="Pokaż mini-mapkę">
-          Mapa · <span id="pipReopenStop">#1</span>
+          <span class="pip-reopen-dot" aria-hidden="true"></span>
+          <span>Mapa · <span id="pipReopenStop">#1</span></span>
         </button>
 
         <!-- Thin live slide progress hairline -->
@@ -161,6 +168,7 @@
 
         <!-- Floating dark glass postcard for selected stop -->
         <aside class="map-postcard" id="mapPostcard" hidden>
+          <div class="sheet-handle" id="postcardSheetHandle" aria-hidden="true"></div>
           <button class="postcard-close" id="postcardClose" aria-label="Zamknij kartę">✕</button>
           <div id="mapPostcardBody"></div>
         </aside>
@@ -201,10 +209,13 @@
               <button class="curate-seg-btn" data-sel-filter="selected" id="segSelBtn">★ W KINO (81)</button>
               <button class="curate-seg-btn" data-sel-filter="unselected" id="segUnselBtn">Poza (210)</button>
             </div>
+            <button class="curate-action-btn mobile-filters-btn" id="btnArchiveFiltersToggle" aria-expanded="false" title="Pokaż / ukryj filtry i wyszukiwarkę">
+              Filtry <span class="filter-active-dot" id="filterActiveDot" hidden></span>
+            </button>
           </div>
           <div class="curation-right">
-            <button class="curate-action-btn" id="btnAddVisible" title="Dodaj wszystkie widoczne poniżej zdjęcia do KINO">+ Widoczne</button>
-            <button class="curate-action-btn" id="btnRemoveVisible" title="Usuń widoczne poniżej zdjęcia z KINO">− Widoczne</button>
+            <button class="curate-action-btn" id="btnAddVisible" title="Dodaj wszystkie widoczne poniżej zdjęcia do KINO"><span class="lbl-full">+ Widoczne</span><span class="lbl-short">+ Wsz</span></button>
+            <button class="curate-action-btn" id="btnRemoveVisible" title="Usuń widoczne poniżej zdjęcia z KINO"><span class="lbl-full">− Widoczne</span><span class="lbl-short">− Wsz</span></button>
             <button class="curate-action-btn" id="btnResetDefault" title="Przywróć domyślną selekcję 81 kadrów">Domyślna (81)</button>
             <button class="curate-action-btn" id="btnShareSelection" title="Skopiuj link z Twoją wybraną selekcją KINO">Link</button>
             <button class="curate-play-btn" id="btnPlaySelectedKino" title="Uruchom pokaz KINO z wybranymi zdjęciami">▶ Oglądaj KINO (81)</button>
@@ -219,6 +230,7 @@
   <!-- SLIDE-OVER DARK GLASS DETAILS & ANALYTICS DRAWER -->
   <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
   <aside class="info-drawer" id="infoDrawer" aria-hidden="true" aria-label="Informacje o zdjęciu i statystyki">
+    <div class="sheet-handle" id="drawerSheetHandle" aria-hidden="true"></div>
     <div class="drawer-head">
       <div class="drawer-tabs">
         <button class="drawer-tab active" data-drawer-tab="photo">Kadr i EXIF</button>
