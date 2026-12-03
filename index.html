@@ -109,9 +109,12 @@
           <button class="play-circle" id="btnPlay" aria-label="Odtwórz / Pauza (Spacja)" title="Odtwórz / Pauza (Spacja)">
             <span id="playGlyph">▶</span>
           </button>
-          <button class="counter-btn" id="btnToggleMode" title="Przełącz między Najlepszymi kadrami a Wszystkimi 291 materiałami">
+          <button class="counter-btn" id="btnToggleMode" title="Przełącz między wybraną selekcją KINO a wszystkimi 291 materiałami">
             <span id="frameCounter">1 / 81</span>
             <span class="mode-tag" id="modeTag">SELEKCJA</span>
+          </button>
+          <button class="star-circle-btn is-selected" id="btnStarCurrent" aria-label="Dodaj lub usuń kadr z selekcji KINO (S)" title="W selekcji KINO — kliknij lub naciśnij S, aby dodać/usunąć">
+            <span id="starGlyph">★</span>
           </button>
           <span class="odometer" id="odometer">✈ 0 km</span>
         </div>
@@ -128,6 +131,8 @@
           <button class="bar-text-btn" id="btnSpeed" title="Zmień tempo pokazu">1×</button>
           <span class="bar-sep">·</span>
           <button class="bar-text-btn" id="btnFilmstripToggle" title="Pokaż / ukryj pasek kadrów">Kadry</button>
+          <span class="bar-sep">·</span>
+          <button class="bar-text-btn" id="btnCurateKino" title="Wybierz zdjęcia do pokazu KINO">Wybierz</button>
           <span class="bar-sep">·</span>
           <button class="bar-text-btn" id="btnOpenFullMap" title="Przejdź do pełnej mapy">Pełna mapa</button>
           <span class="bar-sep">·</span>
@@ -183,6 +188,29 @@
             </select>
           </div>
         </div>
+
+        <!-- DARKROOM SELECTION / CURATION RIBBON FOR KINO -->
+        <div class="curation-bar" id="curationBar">
+          <div class="curation-left">
+            <button class="curate-toggle-btn" id="btnArchiveSelectMode" title="Włącz szybkie zaznaczanie kliknięciem w dowolne miejsce kafelka (Shift+klik zaznacza zakres)">
+              <span class="curate-dot"></span>
+              <span id="archiveSelectModeLabel">Wybieraj do KINO</span>
+            </button>
+            <div class="curate-seg" id="archiveSelFilter" role="group" aria-label="Filtr selekcji KINO">
+              <button class="curate-seg-btn active" data-sel-filter="all" id="segAllBtn">Wszystkie (291)</button>
+              <button class="curate-seg-btn" data-sel-filter="selected" id="segSelBtn">★ W KINO (81)</button>
+              <button class="curate-seg-btn" data-sel-filter="unselected" id="segUnselBtn">Poza (210)</button>
+            </div>
+          </div>
+          <div class="curation-right">
+            <button class="curate-action-btn" id="btnAddVisible" title="Dodaj wszystkie widoczne poniżej zdjęcia do KINO">+ Widoczne</button>
+            <button class="curate-action-btn" id="btnRemoveVisible" title="Usuń widoczne poniżej zdjęcia z KINO">− Widoczne</button>
+            <button class="curate-action-btn" id="btnResetDefault" title="Przywróć domyślną selekcję 81 kadrów">Domyślna (81)</button>
+            <button class="curate-action-btn" id="btnShareSelection" title="Skopiuj link z Twoją wybraną selekcją KINO">Link</button>
+            <button class="curate-play-btn" id="btnPlaySelectedKino" title="Uruchom pokaz KINO z wybranymi zdjęciami">▶ Oglądaj KINO (81)</button>
+          </div>
+        </div>
+
         <div class="archive-grid" id="archiveGrid"></div>
       </div>
     </section>
@@ -200,6 +228,12 @@
     </div>
     <div class="drawer-body" id="drawerBody"></div>
   </aside>
+
+  <!-- WHISPER-QUIET TOAST WITH OPTIONAL UNDO -->
+  <div class="cinema-toast" id="cinemaToast" hidden role="status" aria-live="polite">
+    <span id="cinemaToastText"></span>
+    <button class="toast-undo-btn" id="cinemaToastUndo" hidden>Cofnij</button>
+  </div>
 
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="data/trip-data.js"></script>
